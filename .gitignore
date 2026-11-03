@@ -1,0 +1,14 @@
+# Ignore sensitive & backend files
+.env
+*.pem
+*.key
+main.py
+docker-compose.yml
+Dockerfile
+__pycache__/
+
+# Ignore temporary/duplicate iterations & build artifacts
+popup_*.js
+popup_*.html
+*.zip
+.DS_Store
