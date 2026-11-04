@@ -1,0 +1,153 @@
+// upgrade.js
+
+const NODE_PRICE_SATS = 6550;
+let pollInterval = null;
+
+function getRegionalCurrency() {
+    const lang = navigator.language || 'en-US';
+    if (lang.includes('GB')) return 'GBP';
+    if (lang.includes('AU')) return 'AUD';
+    if (lang.includes('CA')) return 'CAD';
+    if (lang.includes('JP')) return 'JPY';
+    if (lang.includes('KR')) return 'KRW';
+    if (lang.match(/^(de|fr|es|it|nl|fi|pt)/)) return 'EUR';
+    return 'USD';
+}
+
+async function updateRegionalPrice() {
+    const priceEl = document.getElementById("regionalPriceDisplay");
+    const currency = getRegionalCurrency();
+    try {
+        const res = await fetch("https://blockchain.info/ticker");
+        const rates = await res.json();
+        if (rates[currency] && priceEl) {
+            const rawFiat = (NODE_PRICE_SATS / 100000000) * rates[currency].last;
+            const fiatValue = (currency === 'JPY' || currency === 'KRW') ? Math.round(rawFiat).toLocaleString() : rawFiat.toFixed(2);
+            priceEl.textContent = `${NODE_PRICE_SATS.toLocaleString()} Sats (~${rates[currency].symbol}${fiatValue} ${currency})`;
+        }
+    } catch (e) {
+        if (priceEl) priceEl.textContent = `${NODE_PRICE_SATS.toLocaleString()} Sats`;
+    }
+}
+
+async function generateInvoice() {
+    const qrBox = document.getElementById("qrcode");
+    const statusEl = document.getElementById("paymentStatus");
+    const bolt11Input = document.getElementById("bol11Input");
+    const refreshBtn = document.getElementById("refreshInvoiceBtn");
+
+    if (refreshBtn) refreshBtn.style.display = "none";
+    if (statusEl) {
+        statusEl.textContent = "Generating native Satoshi invoice...";
+        statusEl.style.color = "#9aa0a6";
+    }
+
+    try {
+        const response = await fetch("https://sovereigndark.xyz/api/v1/licenses/invoice", {
+            method: "POST"
+        });
+        if (!response.ok) throw new Error(`Status ${response.status}`);
+        const data = await response.json();
+        if (!data.lightning_request) throw new Error("Missing lightning_request");
+
+        if (qrBox) {
+            qrBox.innerHTML = "";
+            new QRCode(qrBox, {
+                text: data.lightning_request,
+                width: 156,
+                height: 156,
+                colorDark: "#000000",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+
+        if (bolt11Input) bolt11Input.value = data.lightning_request;
+        if (statusEl) statusEl.textContent = "Scan with any Lightning Wallet — Awaiting payment...";
+
+        startPolling(data.invoice_id);
+    } catch (err) {
+        console.error("Invoice generation failed:", err);
+        if (statusEl) {
+            statusEl.textContent = "Could not reach Sovereign Dark Node.";
+            statusEl.style.color = "#ef4444";
+        }
+        if (refreshBtn) refreshBtn.style.display = "block";
+    }
+}
+
+function startPolling(invoiceId) {
+    if (!invoiceId) return;
+    if (pollInterval) clearInterval(pollInterval);
+
+    pollInterval = setInterval(async () => {
+        try {
+            const res = await fetch(`https://sovereigndark.xyz/api/v1/licenses/check?invoice_id=${invoiceId}`);
+            if (!res.ok) return;
+            const pollData = await res.json();
+
+            if (pollData.paid || pollData.status === "PAID") {
+                clearInterval(pollInterval);
+                const keyToSave = pollData.license_key || "NODE_VERIFIED";
+                activateLicense(keyToSave);
+            }
+        } catch (e) {}
+    }, 3000);
+}
+
+function activateLicense(key) {
+    const statusEl = document.getElementById("paymentStatus");
+    if (statusEl) {
+        statusEl.textContent = "✅ Sovereign Dark {NODE} Activated! Closing window...";
+        statusEl.style.color = "#00ff41";
+    }
+    chrome.storage.local.set({
+        sovereign_license: key,
+        sovereign_node_license: key,
+        isNodeUnlocked: true
+    }, () => {
+        setTimeout(() => window.close(), 1400);
+    });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    // Ensure the popout window frames all content with zero scrollbars
+    try {
+        window.resizeTo(860, 615);
+    } catch (e) {}
+
+    updateRegionalPrice();
+    generateInvoice();
+
+    const copyBtn = document.getElementById("copyBtn");
+    const bolt11Input = document.getElementById("bol11Input");
+    const copyFeedback = document.getElementById("copyFeedback");
+    const refreshBtn = document.getElementById("refreshInvoiceBtn");
+    const verifyKeyBtn = document.getElementById("verifyKeyBtn");
+    const licenseInput = document.getElementById("licenseInput");
+
+    if (copyBtn && bolt11Input) {
+        copyBtn.addEventListener("click", async () => {
+            if (!bolt11Input.value) return;
+            try {
+                await navigator.clipboard.writeText(bolt11Input.value);
+                if (copyFeedback) copyFeedback.textContent = "BOLT11 Invoice copied to clipboard!";
+                setTimeout(() => { if (copyFeedback) copyFeedback.textContent = ""; }, 2500);
+            } catch (e) {
+                bolt11Input.select();
+                document.execCommand("copy");
+            }
+        });
+    }
+
+    if (refreshBtn) {
+        refreshBtn.addEventListener("click", generateInvoice);
+    }
+
+    if (verifyKeyBtn && licenseInput) {
+        verifyKeyBtn.addEventListener("click", () => {
+            const key = licenseInput.value.trim();
+            if (key) activateLicense(key);
+        });
+    }
+});

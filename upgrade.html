@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Upgrade to Sovereign Dark {NODE}</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+      background: #0d0e11;
+      color: #e8eaed;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .dashboard {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+      width: calc(100% - 28px);
+      max-width: 830px;
+      height: calc(100vh - 28px);
+      max-height: 570px;
+      background: #141517;
+      border: 1px solid #2e323b;
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75);
+    }
+    .left-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+    }
+    .brand-header {
+      font-size: 18px;
+      font-weight: 800;
+      margin-bottom: 2px;
+      letter-spacing: 0.3px;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: #9aa0a6;
+      margin-bottom: 8px;
+      line-height: 1.35;
+    }
+    .benefit-card {
+      background: #1c1e22;
+      border: 1px solid #2e323b;
+      border-radius: 8px;
+      padding: 9px 12px;
+    }
+    .benefit-title {
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 3px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #e8eaed;
+    }
+    .benefit-desc {
+      font-size: 11px;
+      color: #b0b6c2;
+      line-height: 1.35;
+    }
+    .preview-pills {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      font-size: 9.5px;
+      font-family: monospace;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 4px;
+      border: 1px solid #2e323b;
+    }
+    .pill-oled { background: #000000; color: #ffffff; border-color: #3c4043; }
+    .pill-vader { background: #000000; color: #ff1e1e; border-color: #ff1e1e; text-shadow: 0 0 6px rgba(255, 30, 30, 0.4); }
+    .pill-matrix { background: #000000; color: #00ff41; border-color: #00ff41; }
+    .pill-purple { background: #000000; color: #c58af9; border-color: #c58af9; }
+    .pill-blue { background: #000000; color: #8ab4f8; border-color: #8ab4f8; }
+    .pill-warmth { background: rgba(255, 147, 41, 0.18); color: #ffb76b; border-color: #ff9329; }
+
+    /* Right Column: Checkout */
+    .checkout-panel {
+      background: #1c1e22;
+      border: 1px solid #c58af9;
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      height: 100%;
+    }
+    .price-header {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #e8eaed;
+      margin-bottom: 2px;
+    }
+    .fiat-sub {
+      font-size: 11.5px;
+      color: #8ab4f8;
+      font-weight: 600;
+    }
+    .qr-box {
+      background: #ffffff;
+      padding: 10px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 176px;
+      height: 176px;
+    }
+    .status-text {
+      font-size: 11px;
+      color: #9aa0a6;
+      font-weight: 600;
+    }
+    .copy-row {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+    }
+    .invoice-input {
+      flex: 1;
+      background: #141517;
+      border: 1px solid #3c4043;
+      color: #e8eaed;
+      font-family: monospace;
+      font-size: 10px;
+      padding: 6px 8px;
+      border-radius: 5px;
+      text-overflow: ellipsis;
+    }
+    .btn {
+      background: #2e323b;
+      border: 1px solid #3c4043;
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .btn:hover { background: #3c4043; }
+    .divider {
+      width: 100%;
+      border-top: 1px solid #2e323b;
+      margin: 6px 0;
+    }
+    .license-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      width: 100%;
+    }
+    .verify-btn {
+      width: 100%;
+      padding: 7px;
+      background: transparent;
+      border: 1px solid #c58af9;
+      color: #c58af9;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .verify-btn:hover { background: rgba(197, 138, 249, 0.12); }
+  </style>
+</head>
+<body>
+  <div class="dashboard">
+    <!-- Left Column: Value & Benefits Showcase -->
+    <div class="left-col">
+      <div>
+        <div class="brand-header">Sovereign Dark <span style="color: #c58af9;">{NODE}</span></div>
+        <div class="brand-sub">One-time Bitcoin Lightning unlock. No subscriptions, no accounts, zero telemetry.</div>
+      </div>
+
+      <div class="benefit-card">
+        <div class="benefit-title">🌑 True #000000 OLED Black & Pro Palettes</div>
+        <div class="benefit-desc">Go beyond standard Carbon Dark Mode (#141517) with pure <strong>#000000 OLED Black</strong> for zero pixel illumination, plus Sepia, Nord, and Gruvbox palettes.</div>
+        <div class="preview-pills">
+          <span class="pill pill-oled">OLED #000000</span>
+          <span class="pill" style="background:#141517; color:#e8eaed;">Carbon (Default)</span>
+          <span class="pill" style="background:#24201c; color:#e6dec8;">Sepia</span>
+          <span class="pill" style="background:#2e3440; color:#eceff4;">Nord</span>
+          <span class="pill" style="background:#282828; color:#ebdbb2;">Gruvbox</span>
+        </div>
+      </div>
+
+      <div class="benefit-card">
+        <div class="benefit-title">🔴 Custom Text & Hyperlink Colors (Featuring Darth Vader Red)</div>
+        <div class="benefit-desc">Independently customize standard body text and hyperlink colors across the web—unlocking <strong>Darth Vader Red</strong>, <strong>Matrix Green</strong>, <strong>Sovereign Purple</strong>, <strong>Cyber Blue</strong>, and <strong>Pure White</strong>.</div>
+        <div class="preview-pills">
+          <span class="pill pill-vader">Darth Vader Red</span>
+          <span class="pill pill-matrix">Matrix #00FF41</span>
+          <span class="pill pill-purple">Purple #C58AF9</span>
+          <span class="pill pill-blue">Blue #8AB4F8</span>
+        </div>
+      </div>
+
+      <div class="benefit-card">
+        <div class="benefit-title">🔆 Adjustable Per-Webpage Warmth (Blue-Light Filter)</div>
+        <div class="benefit-desc">Dial in real-time amber warmth (0% to 100%) directly inside each webpage to eliminate eye strain without washing out display contrast.</div>
+        <div class="preview-pills">
+          <span class="pill pill-warmth">0% – 100% Real-Time Amber Spectrum</span>
+        </div>
+      </div>
+
+      <div class="benefit-card">
+        <div class="benefit-title">⚡ Element Zapper & Crisp Font Anti-Aliasing</div>
+        <div class="benefit-desc">Permanently zap distracting page elements per site and enable geometric font sharpening across all articles and dashboards.</div>
+      </div>
+    </div>
+
+    <!-- Right Column: Lightning Payment & Verification -->
+    <div class="checkout-panel">
+      <div style="width: 100%;">
+        <div class="price-header">⚡ Lightning Network Checkout</div>
+        <div class="fiat-sub" id="regionalPriceDisplay">6,550 Sats</div>
+      </div>
+
+      <div class="qr-box" id="qrcode">
+        <span style="color: #71717a; font-size: 11px;">Loading Invoice...</span>
+      </div>
+
+      <div class="status-text" id="paymentStatus">Generating native Satoshi invoice...</div>
+
+      <button id="refreshInvoiceBtn" class="btn" style="display: none; width: 100%; background: #2563eb; border: none;">
+        🔄 Generate Fresh Invoice
+      </button>
+
+      <div style="width: 100%;">
+        <div class="copy-row">
+          <input type="text" id="bol11Input" class="invoice-input" readonly placeholder="lnbc..." />
+          <button id="copyBtn" class="btn">Copy</button>
+        </div>
+        <div id="copyFeedback" style="font-size: 10px; color: #22c55e; min-height: 13px; margin-top: 2px;"></div>
+
+        <div class="divider"></div>
+
+        <div class="license-row">
+          <input type="text" id="licenseInput" class="invoice-input" placeholder="Or paste Base64 License Key here" />
+          <button id="verifyKeyBtn" class="verify-btn">Verify Node Access</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="qrcode.min.js"></script>
+  <script src="upgrade.js"></script>
+</body>
+</html>

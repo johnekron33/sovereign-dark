@@ -1,0 +1,279 @@
+// popup.js
+
+const DEFAULT_SETTINGS = { 
+    theme: 'carbon', 
+    textColor: 'default', 
+    linkColor: 'default',
+    imgDim: 15, 
+    warmth: 0, 
+    fontBoost: false, 
+    autoSkipNativeDark: true 
+};
+
+let currentSettings = { ...DEFAULT_SETTINGS };
+
+// 1. Send Message to content.js Using Only tab.id
+function sendMessageToActiveTab(message, callback) {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        if (!tabs || !tabs[0] || tabs[0].id === undefined) {
+            if (callback) callback(null);
+            return;
+        }
+        chrome.tabs.sendMessage(tabs[0].id, message, (response) => {
+            if (chrome.runtime.lastError) {
+                if (callback) callback(null);
+                return;
+            }
+            if (callback) callback(response);
+        });
+    });
+}
+
+// 2. Unlock Premium Node UI & Restore Purple {NODE} Header
+function unlockNodeUI() {
+    const nodePanel = document.getElementById("nodePanel");
+    const premiumFeatures = document.getElementById("premiumFeatures");
+    const appTitle = document.getElementById("appTitle");
+
+    if (nodePanel) nodePanel.classList.add("hidden");
+    if (premiumFeatures) premiumFeatures.classList.add("unlocked");
+    if (appTitle) {
+        appTitle.innerHTML = 'Sovereign Dark <span style="color: #c58af9;">{NODE}</span>';
+    }
+}
+
+// 3. Initialize All Popup Controls & Sync Live With content.js
+document.addEventListener("DOMContentLoaded", () => {
+    
+    const disableBtn = document.getElementById("toggleBtn");
+    const statusBadge = document.getElementById("statusBadge");
+    const getInvoiceBtn = document.getElementById("getInvoiceBtn");
+    const imgDim = document.getElementById("imgDim");
+    const imgDimVal = document.getElementById("imgDimVal");
+    const autoSkipNativeDark = document.getElementById("autoSkipNativeDark");
+    const zapperBtn = document.getElementById("zapperBtn");
+    const resetZapsBtn = document.getElementById("resetZapsBtn");
+    const themeSwatches = document.querySelectorAll("#themeGrid .theme-swatch");
+    const textSwatches = document.querySelectorAll("#textGrid .text-swatch");
+    const linkSwatches = document.querySelectorAll("#linkGrid .link-swatch");
+    const warmth = document.getElementById("warmth");
+    const warmthVal = document.getElementById("warmthVal");
+    const fontBoost = document.getElementById("fontBoost");
+
+    // Check License State on Load & Listen for Live Popout Unlock
+    chrome.storage.local.get(['sovereign_license', 'sovereign_node_license', 'isNodeUnlocked'], (result) => {
+        if (result.sovereign_license || result.sovereign_node_license || result.isNodeUnlocked) {
+            unlockNodeUI();
+        }
+    });
+
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && (changes.sovereign_license || changes.isNodeUnlocked)) {
+            unlockNodeUI();
+        }
+    });
+
+    // Launch Expanded Upgrade Popout Window
+    if (getInvoiceBtn) {
+        getInvoiceBtn.addEventListener("click", () => {
+            chrome.windows.create({
+                url: chrome.runtime.getURL("upgrade.html"),
+                type: "popup",
+                width: 860,
+                height: 615
+            });
+            window.close();
+        });
+    }
+
+    // Sync Popup Sliders, Checkboxes, and Swatches with Settings Object
+    function applySettingsToUI(settings) {
+        currentSettings = { ...DEFAULT_SETTINGS, ...settings };
+        
+        if (imgDim && imgDimVal) {
+            imgDim.value = currentSettings.imgDim;
+            imgDimVal.textContent = `${currentSettings.imgDim}%`;
+        }
+        if (autoSkipNativeDark) {
+            autoSkipNativeDark.checked = !!currentSettings.autoSkipNativeDark;
+        }
+        if (warmth && warmthVal) {
+            warmth.value = currentSettings.warmth;
+            warmthVal.textContent = `${currentSettings.warmth}%`;
+        }
+        if (fontBoost) {
+            fontBoost.checked = !!currentSettings.fontBoost;
+        }
+        if (themeSwatches.length > 0) {
+            themeSwatches.forEach(s => {
+                s.classList.toggle("active", s.dataset.theme === currentSettings.theme);
+            });
+        }
+        if (textSwatches.length > 0) {
+            textSwatches.forEach(s => {
+                s.classList.toggle("active", s.dataset.color === currentSettings.textColor);
+            });
+        }
+        if (linkSwatches.length > 0) {
+            const activeLink = currentSettings.linkColor || 'default';
+            linkSwatches.forEach(s => {
+                s.classList.toggle("active", s.dataset.link === activeLink);
+            });
+        }
+    }
+
+    // Sync Toggle Button & Status Badge with Active Tab State
+    function updateStatusUI(enabled, nativeDark) {
+        if (!disableBtn || !statusBadge) return;
+
+        if (nativeDark && currentSettings.autoSkipNativeDark) {
+            statusBadge.textContent = "NATIVE DARK";
+            statusBadge.style.color = "#8ab4f8";
+            disableBtn.textContent = "Skipped (Native Dark)";
+            disableBtn.classList.add("off");
+            return;
+        }
+
+        if (enabled) {
+            statusBadge.textContent = "ACTIVE";
+            statusBadge.style.color = "#8ab4f8";
+            disableBtn.textContent = "Disable on this site";
+            disableBtn.classList.remove("off");
+        } else {
+            statusBadge.textContent = "OFF";
+            statusBadge.style.color = "#9aa0a6";
+            disableBtn.textContent = "Enable on this site";
+            disableBtn.classList.add("off");
+        }
+    }
+
+    // Save Settings & Push Live Update to content.js Immediately
+    function pushSettingsUpdate(partialSettings) {
+        currentSettings = { ...currentSettings, ...partialSettings };
+        chrome.storage.local.set({ ldmSettings: currentSettings }, () => {
+            sendMessageToActiveTab({ 
+                action: 'updateSettings', 
+                settings: currentSettings 
+            }, (res) => {
+                if (res && res.enabled !== undefined) {
+                    updateStatusUI(res.enabled, res.nativeDark);
+                } else {
+                    sendMessageToActiveTab({ action: 'getStatus' }, (statusRes) => {
+                        if (statusRes) updateStatusUI(statusRes.enabled, statusRes.nativeDark);
+                    });
+                }
+            });
+        });
+    }
+
+    // Load Stored Settings & Query Active Tab Status on Popup Open
+    chrome.storage.local.get(['ldmSettings'], (res) => {
+        if (res && res.ldmSettings) {
+            applySettingsToUI(res.ldmSettings);
+        } else {
+            applySettingsToUI(DEFAULT_SETTINGS);
+        }
+
+        sendMessageToActiveTab({ action: 'getStatus' }, (statusRes) => {
+            if (statusRes) {
+                if (statusRes.settings) applySettingsToUI(statusRes.settings);
+                updateStatusUI(statusRes.enabled, statusRes.nativeDark);
+            } else {
+                if (statusBadge) {
+                    statusBadge.textContent = "INACTIVE";
+                    statusBadge.style.color = "#9aa0a6";
+                }
+            }
+        });
+    });
+
+    // === 1. DISABLE / ENABLE ON THIS SITE ===
+    if (disableBtn) {
+        disableBtn.addEventListener("click", () => {
+            sendMessageToActiveTab({ action: 'toggleSite' }, (res) => {
+                if (res) {
+                    updateStatusUI(res.enabled, res.nativeDark);
+                }
+            });
+        });
+    }
+
+    // === 2. IMAGE DIMMING SLIDER ===
+    if (imgDim && imgDimVal) {
+        imgDim.addEventListener("input", () => {
+            const val = parseInt(imgDim.value, 10);
+            imgDimVal.textContent = `${val}%`;
+            pushSettingsUpdate({ imgDim: val });
+        });
+    }
+
+    // === 3. SKIP NATIVE DARK SITES CHECKBOX ===
+    if (autoSkipNativeDark) {
+        autoSkipNativeDark.addEventListener("change", () => {
+            pushSettingsUpdate({ autoSkipNativeDark: autoSkipNativeDark.checked });
+        });
+    }
+
+    // === 4. ELEMENT ZAPPER & RESET ===
+    if (zapperBtn) {
+        zapperBtn.addEventListener("click", () => {
+            sendMessageToActiveTab({ action: 'startZapper' }, () => {
+                window.close();
+            });
+        });
+    }
+    if (resetZapsBtn) {
+        resetZapsBtn.addEventListener("click", () => {
+            sendMessageToActiveTab({ action: 'resetZaps' });
+        });
+    }
+
+    // === 5. THEME PALETTE SWATCHES ===
+    if (themeSwatches.length > 0) {
+        themeSwatches.forEach(swatch => {
+            swatch.addEventListener("click", () => {
+                themeSwatches.forEach(s => s.classList.remove("active"));
+                swatch.classList.add("active");
+                pushSettingsUpdate({ theme: swatch.dataset.theme });
+            });
+        });
+    }
+
+    // === 6. TEXT COLOR SWATCHES ===
+    if (textSwatches.length > 0) {
+        textSwatches.forEach(swatch => {
+            swatch.addEventListener("click", () => {
+                textSwatches.forEach(s => s.classList.remove("active"));
+                swatch.classList.add("active");
+                pushSettingsUpdate({ textColor: swatch.dataset.color });
+            });
+        });
+    }
+
+    // === 7. HYPERLINK COLOR SWATCHES ===
+    if (linkSwatches.length > 0) {
+        linkSwatches.forEach(swatch => {
+            swatch.addEventListener("click", () => {
+                linkSwatches.forEach(s => s.classList.remove("active"));
+                swatch.classList.add("active");
+                pushSettingsUpdate({ linkColor: swatch.dataset.link });
+            });
+        });
+    }
+
+    // === 8. WARMTH (BLUE-LIGHT FILTER) SLIDER ===
+    if (warmth && warmthVal) {
+        warmth.addEventListener("input", () => {
+            const val = parseInt(warmth.value, 10);
+            warmthVal.textContent = `${val}%`;
+            pushSettingsUpdate({ warmth: val });
+        });
+    }
+
+    // === 9. CRISP FONT ANTI-ALIASING CHECKBOX ===
+    if (fontBoost) {
+        fontBoost.addEventListener("change", () => {
+            pushSettingsUpdate({ fontBoost: fontBoost.checked });
+        });
+    }
+});

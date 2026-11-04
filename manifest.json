@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "Sovereign Dark",
+  "version": "1.1",
+  "permissions": [
+    "storage",
+    "contextMenus",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://sovereigndark.xyz/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "logo-active.png",
+      "48": "logo-active.png",
+      "128": "logo-active.png"
+    }
+  },
+  "icons": {
+    "16": "logo-disabled.png",
+    "48": "logo-disabled.png",
+    "128": "logo-disabled.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}
