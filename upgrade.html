@@ -190,7 +190,7 @@
     <div class="left-col">
       <div>
         <div class="brand-header">Sovereign Dark <span style="color: #c58af9;">{NODE}</span></div>
-        <div class="brand-sub">One-time Bitcoin Lightning unlock. No subscriptions, no accounts, zero telemetry.</div>
+        <div class="brand-sub">One-time Bitcoin (Lightning &amp; On-Chain) unlock. No subscriptions, no accounts, zero telemetry.</div>
       </div>
 
       <div class="benefit-card">
@@ -233,7 +233,11 @@
     <!-- Right Column: Lightning Payment & Verification -->
     <div class="checkout-panel">
       <div style="width: 100%;">
-        <div class="price-header">⚡ Lightning Network Checkout</div>
+        <div style="display: flex; gap: 6px; margin-bottom: 6px;">
+          <button id="modeLightningBtn" class="btn" style="flex: 1; background: #2563eb; border-color: #3b82f6; color: #fff; font-weight: 700;">⚡ Lightning</button>
+          <button id="modeOnchainBtn" class="btn" style="flex: 1; background: #141517; border-color: #3c4043; color: #9aa0a6; font-weight: 700;">₿ On-Chain BTC</button>
+        </div>
+        <div class="price-header" id="checkoutTitle">⚡ Lightning Network Checkout</div>
         <div class="fiat-sub" id="regionalPriceDisplay">~$8.00 USD in Sats</div>
       </div>
 

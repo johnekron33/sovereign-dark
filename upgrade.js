@@ -2,6 +2,8 @@
 
 const TARGET_USD = 8.00;
 let pollInterval = null;
+let currentMode = "lightning"; // "lightning" | "onchain"
+let activeInvoiceData = null;
 
 function getRegionalCurrency() {
     const lang = navigator.language || 'en-US';
@@ -14,7 +16,7 @@ function getRegionalCurrency() {
     return 'USD';
 }
 
-async function updateRegionalPrice() {
+async function updateRegionalPrice(overrideSats = null) {
     const priceEl = document.getElementById("regionalPriceDisplay");
     if (!priceEl) return;
     const currency = getRegionalCurrency();
@@ -24,33 +26,114 @@ async function updateRegionalPrice() {
         const usdRate = rates?.USD?.last;
         if (!usdRate) throw new Error("Missing USD rate");
 
-        const sats = Math.round((TARGET_USD / usdRate) * 100000000);
+        const sats = overrideSats || Math.round((TARGET_USD / usdRate) * 100000000);
         const satsFormatted = sats.toLocaleString();
+        const btcFormatted = (sats / 100000000).toFixed(8);
+        const amountLabel = currentMode === "onchain"
+            ? `${btcFormatted} BTC (${satsFormatted} Sats)`
+            : `${satsFormatted} Sats`;
 
         if (currency === 'USD' || !rates[currency]) {
-            priceEl.textContent = `${satsFormatted} Sats (~$8.00 USD)`;
+            priceEl.textContent = `${amountLabel} (~$8.00 USD)`;
         } else {
             const fxRatio = rates[currency].last / usdRate;
             const localFiat = TARGET_USD * fxRatio;
             const fiatFormatted = (currency === 'JPY' || currency === 'KRW')
                 ? Math.round(localFiat).toLocaleString()
                 : localFiat.toFixed(2);
-            priceEl.textContent = `${satsFormatted} Sats (~${rates[currency].symbol}${fiatFormatted} ${currency} / $8.00 USD)`;
+            priceEl.textContent = `${amountLabel} (~${rates[currency].symbol}${fiatFormatted} ${currency} / $8.00 USD)`;
         }
     } catch (e) {
-        priceEl.textContent = `~$8.00 USD in Sats`;
+        if (overrideSats) {
+            const btcFormatted = (overrideSats / 100000000).toFixed(8);
+            priceEl.textContent = currentMode === "onchain"
+                ? `${btcFormatted} BTC (~$8.00 USD)`
+                : `${overrideSats.toLocaleString()} Sats (~$8.00 USD)`;
+        } else {
+            priceEl.textContent = `~$8.00 USD in BTC`;
+        }
+    }
+}
+
+function renderPaymentMode() {
+    const qrBox = document.getElementById("qrcode");
+    const statusEl = document.getElementById("paymentStatus");
+    const bolt11Input = document.getElementById("bol11Input");
+    const titleEl = document.getElementById("checkoutTitle");
+    const lnBtn = document.getElementById("modeLightningBtn");
+    const ocBtn = document.getElementById("modeOnchainBtn");
+
+    if (lnBtn && ocBtn) {
+        if (currentMode === "lightning") {
+            lnBtn.style.background = "#2563eb";
+            lnBtn.style.borderColor = "#3b82f6";
+            lnBtn.style.color = "#ffffff";
+            ocBtn.style.background = "#141517";
+            ocBtn.style.borderColor = "#3c4043";
+            ocBtn.style.color = "#9aa0a6";
+        } else {
+            ocBtn.style.background = "#f7931a";
+            ocBtn.style.borderColor = "#f7931a";
+            ocBtn.style.color = "#0d0e11";
+            lnBtn.style.background = "#141517";
+            lnBtn.style.borderColor = "#3c4043";
+            lnBtn.style.color = "#9aa0a6";
+        }
+    }
+
+    if (titleEl) {
+        titleEl.textContent = currentMode === "lightning"
+            ? "⚡ Lightning Network Checkout"
+            : "₿ On-Chain Bitcoin Checkout";
+    }
+
+    if (!activeInvoiceData) {
+        updateRegionalPrice();
+        return;
+    }
+
+    updateRegionalPrice(activeInvoiceData.sats || null);
+
+    const qrText = currentMode === "lightning"
+        ? activeInvoiceData.lightning_request
+        : (activeInvoiceData.onchain_uri || activeInvoiceData.onchain_address);
+
+    const copyText = currentMode === "lightning"
+        ? activeInvoiceData.lightning_request
+        : activeInvoiceData.onchain_address;
+
+    if (qrBox && qrText) {
+        qrBox.innerHTML = "";
+        new QRCode(qrBox, {
+            text: qrText,
+            width: 156,
+            height: 156,
+            colorDark: "#000000",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.M
+        });
+    }
+
+    if (bolt11Input) {
+        bolt11Input.placeholder = currentMode === "lightning" ? "lnbc..." : "bc1q...";
+        bolt11Input.value = copyText || "";
+    }
+
+    if (statusEl) {
+        statusEl.style.color = "#9aa0a6";
+        statusEl.textContent = currentMode === "lightning"
+            ? "Scan with any Lightning Wallet — Awaiting payment..."
+            : `Send exact ${activeInvoiceData.btc_amount || ""} BTC — Unlocks on broadcast...`;
     }
 }
 
 async function generateInvoice() {
-    const qrBox = document.getElementById("qrcode");
     const statusEl = document.getElementById("paymentStatus");
-    const bolt11Input = document.getElementById("bol11Input");
     const refreshBtn = document.getElementById("refreshInvoiceBtn");
 
     if (refreshBtn) refreshBtn.style.display = "none";
     if (statusEl) {
-        statusEl.textContent = "Generating native Satoshi invoice...";
+        statusEl.textContent = "Generating native Bitcoin & Lightning checkout...";
         statusEl.style.color = "#9aa0a6";
     }
 
@@ -60,24 +143,13 @@ async function generateInvoice() {
         });
         if (!response.ok) throw new Error(`Status ${response.status}`);
         const data = await response.json();
-        if (!data.lightning_request) throw new Error("Missing lightning_request");
-
-        if (qrBox) {
-            qrBox.innerHTML = "";
-            new QRCode(qrBox, {
-                text: data.lightning_request,
-                width: 156,
-                height: 156,
-                colorDark: "#000000",
-                colorLight: "#ffffff",
-                correctLevel: QRCode.CorrectLevel.M
-            });
+        if (!data.lightning_request && !data.onchain_address) {
+            throw new Error("Missing payment endpoints");
         }
 
-        if (bolt11Input) bolt11Input.value = data.lightning_request;
-        if (statusEl) statusEl.textContent = "Scan with any Lightning Wallet — Awaiting payment...";
-
-        startPolling(data.invoice_id);
+        activeInvoiceData = data;
+        renderPaymentMode();
+        startPolling(data.invoice_id, data.receive_request_id);
     } catch (err) {
         console.error("Invoice generation failed:", err);
         if (statusEl) {
@@ -88,13 +160,17 @@ async function generateInvoice() {
     }
 }
 
-function startPolling(invoiceId) {
-    if (!invoiceId) return;
+function startPolling(invoiceId, receiveRequestId) {
+    if (!invoiceId && !receiveRequestId) return;
     if (pollInterval) clearInterval(pollInterval);
 
     pollInterval = setInterval(async () => {
         try {
-            const res = await fetch(`https://sovereigndark.xyz/api/v1/licenses/check?invoice_id=${invoiceId}`);
+            const params = new URLSearchParams();
+            if (invoiceId) params.set("invoice_id", invoiceId);
+            if (receiveRequestId) params.set("receive_request_id", receiveRequestId);
+
+            const res = await fetch(`https://sovereigndark.xyz/api/v1/licenses/check?${params.toString()}`);
             if (!res.ok) return;
             const pollData = await res.json();
 
@@ -123,14 +199,15 @@ function activateLicense(key) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-    // Ensure the popout window frames all content with zero scrollbars
     try {
-        window.resizeTo(860, 615);
+        window.resizeTo(860, 635);
     } catch (e) {}
 
     updateRegionalPrice();
     generateInvoice();
 
+    const modeLightningBtn = document.getElementById("modeLightningBtn");
+    const modeOnchainBtn = document.getElementById("modeOnchainBtn");
     const copyBtn = document.getElementById("copyBtn");
     const bolt11Input = document.getElementById("bol11Input");
     const copyFeedback = document.getElementById("copyFeedback");
@@ -138,12 +215,29 @@ document.addEventListener("DOMContentLoaded", () => {
     const verifyKeyBtn = document.getElementById("verifyKeyBtn");
     const licenseInput = document.getElementById("licenseInput");
 
+    if (modeLightningBtn) {
+        modeLightningBtn.addEventListener("click", () => {
+            currentMode = "lightning";
+            renderPaymentMode();
+        });
+    }
+
+    if (modeOnchainBtn) {
+        modeOnchainBtn.addEventListener("click", () => {
+            currentMode = "onchain";
+            renderPaymentMode();
+        });
+    }
+
     if (copyBtn && bolt11Input) {
         copyBtn.addEventListener("click", async () => {
             if (!bolt11Input.value) return;
+            const label = currentMode === "lightning"
+                ? "BOLT11 Invoice copied to clipboard!"
+                : "Bitcoin address copied to clipboard!";
             try {
                 await navigator.clipboard.writeText(bolt11Input.value);
-                if (copyFeedback) copyFeedback.textContent = "BOLT11 Invoice copied to clipboard!";
+                if (copyFeedback) copyFeedback.textContent = label;
                 setTimeout(() => { if (copyFeedback) copyFeedback.textContent = ""; }, 2500);
             } catch (e) {
                 bolt11Input.select();
