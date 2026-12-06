@@ -144,10 +144,65 @@ document.addEventListener("DOMContentLoaded", () => {
         refreshBtn.addEventListener("click", generateInvoice);
     }
 
+    const stripeCheckoutBtn = document.getElementById("stripeCheckoutBtn");
+    const statusEl = document.getElementById("paymentStatus");
+
+    if (stripeCheckoutBtn) {
+        stripeCheckoutBtn.addEventListener("click", async () => {
+            stripeCheckoutBtn.disabled = true;
+            const originalText = stripeCheckoutBtn.textContent;
+            stripeCheckoutBtn.textContent = "Opening Stripe Checkout...";
+            try {
+                const res = await fetch("https://sovereigndark.xyz/api/v1/checkout/stripe", {
+                    method: "POST"
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                if (!data.checkout_url) throw new Error("Missing checkout_url");
+                window.open(data.checkout_url, "_blank", "noopener,noreferrer");
+            } catch (err) {
+                if (statusEl) {
+                    statusEl.textContent = "Could not start Stripe checkout.";
+                    statusEl.style.color = "#ef4444";
+                }
+            } finally {
+                stripeCheckoutBtn.disabled = false;
+                stripeCheckoutBtn.textContent = originalText;
+            }
+        });
+    }
+
     if (verifyKeyBtn && licenseInput) {
-        verifyKeyBtn.addEventListener("click", () => {
-            const key = licenseInput.value.trim();
-            if (key) activateLicense(key);
+        verifyKeyBtn.addEventListener("click", async () => {
+            const key = licenseInput.value.trim().toUpperCase();
+            if (!key) return;
+            verifyKeyBtn.disabled = true;
+            verifyKeyBtn.textContent = "Verifying...";
+            try {
+                const res = await fetch("https://sovereigndark.xyz/api/v1/license/verify", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ license_key: key })
+                });
+                const data = await res.json();
+                if (res.ok && data.valid) {
+                    activateLicense(key);
+                } else {
+                    if (statusEl) {
+                        statusEl.textContent = "Invalid or inactive license key.";
+                        statusEl.style.color = "#ef4444";
+                    }
+                    verifyKeyBtn.disabled = false;
+                    verifyKeyBtn.textContent = "Verify Node Access";
+                }
+            } catch (err) {
+                if (statusEl) {
+                    statusEl.textContent = "License server unreachable.";
+                    statusEl.style.color = "#ef4444";
+                }
+                verifyKeyBtn.disabled = false;
+                verifyKeyBtn.textContent = "Verify Node Access";
+            }
         });
     }
 });

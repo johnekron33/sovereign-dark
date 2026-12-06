@@ -505,11 +505,28 @@ function applyDarkMode() {
 if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
   const hostname = window.location.hostname || 'local-file';
   let siteOverride = undefined;
-  
-  chrome.storage.local.get(['ldmSettings', hostname, `sovereign_zaps_${hostname}`], (res) => {
+  let isUnlocked = false;
+
+  const hasUnlockState = (obj) => Boolean(
+    obj && (obj.sovereign_license || obj.sovereign_node_license || obj.isNodeUnlocked)
+  );
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (changes.sovereign_license || changes.sovereign_node_license || changes.isNodeUnlocked) {
+      chrome.storage.local.get(['sovereign_license', 'sovereign_node_license', 'isNodeUnlocked'], (st) => {
+        if (chrome.runtime.lastError) return;
+        isUnlocked = hasUnlockState(st);
+        if (isUnlocked && isEnabled) applyDarkMode();
+      });
+    }
+  });
+
+  chrome.storage.local.get(['ldmSettings', hostname, `sovereign_zaps_${hostname}`, 'sovereign_license', 'sovereign_node_license', 'isNodeUnlocked'], (res) => {
     if (chrome.runtime.lastError) return;
+    isUnlocked = hasUnlockState(res);
     if (res && res.ldmSettings) currentSettings = { ...DEFAULT_SETTINGS, ...res.ldmSettings };
-    if (res && res[`sovereign_zaps_${hostname}`]) zappedSelectors = res[`sovereign_zaps_${hostname}`];
+    if (isUnlocked && res && res[`sovereign_zaps_${hostname}`]) zappedSelectors = res[`sovereign_zaps_${hostname}`];
     
     isNativeDarkDetected = detectNativeDark();
     siteOverride = res ? res[hostname] : undefined;
@@ -582,6 +599,10 @@ if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
       sendResponse({ ok: true, enabled: isEnabled, nativeDark: isNativeDarkDetected, settings: currentSettings });
     
     } else if (msg.action === 'startZapper') {
+      if (!isUnlocked) {
+        sendResponse({ ok: false, locked: true });
+        return;
+      }
       startZapper();
       sendResponse({ ok: true });
     
