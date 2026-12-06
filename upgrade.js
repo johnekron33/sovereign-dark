@@ -1,6 +1,6 @@
 // upgrade.js
 
-const NODE_PRICE_SATS = 6550;
+const TARGET_USD = 8.00;
 let pollInterval = null;
 
 function getRegionalCurrency() {
@@ -16,17 +16,29 @@ function getRegionalCurrency() {
 
 async function updateRegionalPrice() {
     const priceEl = document.getElementById("regionalPriceDisplay");
+    if (!priceEl) return;
     const currency = getRegionalCurrency();
     try {
         const res = await fetch("https://blockchain.info/ticker");
         const rates = await res.json();
-        if (rates[currency] && priceEl) {
-            const rawFiat = (NODE_PRICE_SATS / 100000000) * rates[currency].last;
-            const fiatValue = (currency === 'JPY' || currency === 'KRW') ? Math.round(rawFiat).toLocaleString() : rawFiat.toFixed(2);
-            priceEl.textContent = `${NODE_PRICE_SATS.toLocaleString()} Sats (~${rates[currency].symbol}${fiatValue} ${currency})`;
+        const usdRate = rates?.USD?.last;
+        if (!usdRate) throw new Error("Missing USD rate");
+
+        const sats = Math.round((TARGET_USD / usdRate) * 100000000);
+        const satsFormatted = sats.toLocaleString();
+
+        if (currency === 'USD' || !rates[currency]) {
+            priceEl.textContent = `${satsFormatted} Sats (~$8.00 USD)`;
+        } else {
+            const fxRatio = rates[currency].last / usdRate;
+            const localFiat = TARGET_USD * fxRatio;
+            const fiatFormatted = (currency === 'JPY' || currency === 'KRW')
+                ? Math.round(localFiat).toLocaleString()
+                : localFiat.toFixed(2);
+            priceEl.textContent = `${satsFormatted} Sats (~${rates[currency].symbol}${fiatFormatted} ${currency} / $8.00 USD)`;
         }
     } catch (e) {
-        if (priceEl) priceEl.textContent = `${NODE_PRICE_SATS.toLocaleString()} Sats`;
+        priceEl.textContent = `~$8.00 USD in Sats`;
     }
 }
 
