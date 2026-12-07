@@ -7,7 +7,8 @@ const DEFAULT_SETTINGS = {
     imgDim: 15, 
     warmth: 0, 
     fontBoost: false, 
-    autoSkipNativeDark: true 
+    autoSkipNativeDark: true,
+    darkPdf: true
 };
 
 let currentSettings = { ...DEFAULT_SETTINGS };
@@ -59,6 +60,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const warmth = document.getElementById("warmth");
     const warmthVal = document.getElementById("warmthVal");
     const fontBoost = document.getElementById("fontBoost");
+    const darkPdf = document.getElementById("darkPdf");
+    const exportRulesBtn = document.getElementById("exportRulesBtn");
+    const importRulesBtn = document.getElementById("importRulesBtn");
+    const importRulesInput = document.getElementById("importRulesInput");
+    const backupStatus = document.getElementById("backupStatus");
 
     // Check License State on Load & Listen for Live Popout Unlock
     chrome.storage.local.get(['sovereign_license', 'sovereign_node_license', 'isNodeUnlocked'], (result) => {
@@ -103,6 +109,9 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         if (fontBoost) {
             fontBoost.checked = !!currentSettings.fontBoost;
+        }
+        if (darkPdf) {
+            darkPdf.checked = currentSettings.darkPdf !== false;
         }
         if (themeSwatches.length > 0) {
             themeSwatches.forEach(s => {
@@ -274,6 +283,118 @@ document.addEventListener("DOMContentLoaded", () => {
     if (fontBoost) {
         fontBoost.addEventListener("change", () => {
             pushSettingsUpdate({ fontBoost: fontBoost.checked });
+        });
+    }
+
+    // === 10. DARKEN PDFs CHECKBOX ===
+    if (darkPdf) {
+        darkPdf.addEventListener("change", () => {
+            pushSettingsUpdate({ darkPdf: darkPdf.checked });
+        });
+    }
+
+    // === 11. LOCAL JSON EXPORT / IMPORT ===
+    const RESERVED_KEYS = new Set([
+        "ldmSettings",
+        "sovereign_license",
+        "sovereign_node_license",
+        "isNodeUnlocked",
+        "pendingReport"
+    ]);
+
+    function setBackupStatus(msg, isError = false) {
+        if (!backupStatus) return;
+        backupStatus.style.display = msg ? "block" : "none";
+        backupStatus.textContent = msg;
+        backupStatus.style.color = isError ? "#ff6b6b" : "#c58af9";
+    }
+
+    if (exportRulesBtn) {
+        exportRulesBtn.addEventListener("click", () => {
+            chrome.storage.local.get(null, (all) => {
+                if (chrome.runtime.lastError || !all) {
+                    setBackupStatus("Export failed.", true);
+                    return;
+                }
+                const domains = {};
+                const zaps = {};
+                for (const [k, v] of Object.entries(all)) {
+                    if (RESERVED_KEYS.has(k)) continue;
+                    if (k.startsWith("sovereign_zaps_") && Array.isArray(v)) {
+                        zaps[k] = v;
+                    } else if (typeof v === "boolean") {
+                        domains[k] = v;
+                    }
+                }
+                const payload = {
+                    app: "Sovereign Dark",
+                    schemaVersion: 1,
+                    exportedAt: new Date().toISOString(),
+                    settings: all.ldmSettings || DEFAULT_SETTINGS,
+                    domains,
+                    zaps
+                };
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                const stamp = new Date().toISOString().slice(0, 10);
+                a.href = url;
+                a.download = `sovereign-dark-backup-${stamp}.json`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                setBackupStatus(`Exported ${Object.keys(domains).length} domains, ${Object.keys(zaps).length} zap rules.`);
+            });
+        });
+    }
+
+    if (importRulesBtn && importRulesInput) {
+        importRulesBtn.addEventListener("click", () => importRulesInput.click());
+        importRulesInput.addEventListener("change", async (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            try {
+                const parsed = JSON.parse(await file.text());
+                if (!parsed || typeof parsed !== "object") throw new Error("Invalid JSON");
+                const toStore = {};
+                let domainCount = 0;
+                let zapCount = 0;
+
+                if (parsed.settings && typeof parsed.settings === "object") {
+                    toStore.ldmSettings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+                }
+                if (parsed.domains && typeof parsed.domains === "object") {
+                    for (const [host, val] of Object.entries(parsed.domains)) {
+                        if (!RESERVED_KEYS.has(host) && !host.startsWith("sovereign_zaps_") && typeof val === "boolean") {
+                            toStore[host] = val;
+                            domainCount++;
+                        }
+                    }
+                }
+                if (parsed.zaps && typeof parsed.zaps === "object") {
+                    for (const [k, val] of Object.entries(parsed.zaps)) {
+                        if (k.startsWith("sovereign_zaps_") && Array.isArray(val) && val.every(s => typeof s === "string")) {
+                            toStore[k] = val;
+                            zapCount++;
+                        }
+                    }
+                }
+
+                chrome.storage.local.set(toStore, () => {
+                    if (chrome.runtime.lastError) {
+                        setBackupStatus("Import failed to save.", true);
+                        return;
+                    }
+                    if (toStore.ldmSettings) {
+                        applySettingsToUI(toStore.ldmSettings);
+                        sendMessageToActiveTab({ action: "updateSettings", settings: toStore.ldmSettings });
+                    }
+                    setBackupStatus(`Imported ${domainCount} domains, ${zapCount} zap rules.`);
+                });
+            } catch (_) {
+                setBackupStatus("Invalid backup file.", true);
+            } finally {
+                importRulesInput.value = "";
+            }
         });
     }
 });

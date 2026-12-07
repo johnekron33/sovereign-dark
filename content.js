@@ -23,7 +23,8 @@ const DEFAULT_SETTINGS = {
   imgDim: 15,
   warmth: 0,
   fontBoost: false,
-  autoSkipNativeDark: true
+  autoSkipNativeDark: true,
+  darkPdf: true
 };
 
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'HEAD', 'TITLE', 'NOSCRIPT', 'IMG', 'VIDEO', 'CANVAS', 'PICTURE', 'SOURCE', 'IFRAME', 'OBJECT', 'EMBED']);
@@ -453,6 +454,65 @@ function processElement(el, forceReprocess = false) {
   el.setAttribute('data-ldm-done', 'true');
 }
 
+const PDF_STYLE_ID = 'sovereign-pdf-style';
+
+function isPdfDocument() {
+  return document.contentType === 'application/pdf';
+}
+
+function removePdfDarkMode() {
+  const el = document.getElementById(PDF_STYLE_ID);
+  if (el) el.remove();
+}
+
+const PDF_DIFF_COLORS = {
+  oled: '#ffffff',
+  carbon: '#ebeae8',
+  sepia: '#e6e9eb',
+  nord: '#d1cbbf',
+  gruvbox: '#e2dfde'
+};
+
+function syncPdfDarkMode(unlocked, override) {
+  const shouldDarken = Boolean(
+    unlocked &&
+    currentSettings.darkPdf &&
+    (isPdfDocument() ? override !== false : isEnabled)
+  );
+  if (!shouldDarken) {
+    removePdfDarkMode();
+    return;
+  }
+  const root = document.documentElement;
+  if (!root) return;
+  let style = document.getElementById(PDF_STYLE_ID);
+  if (!style) {
+    style = document.createElement('style');
+    style.id = PDF_STYLE_ID;
+    (document.head || root).appendChild(style);
+  }
+  const diffBg = PDF_DIFF_COLORS[currentSettings.theme] || PDF_DIFF_COLORS.carbon;
+  const toolbarOffset = navigator.userAgent.includes('Firefox') ? '32px' : '56px';
+  const inv = currentSettings.theme === 'oled' ? '1' : '0.9';
+  const sepia = currentSettings.theme === 'sepia' ? ' sepia(0.2)' : '';
+  const filterRule = `invert(${inv}) hue-rotate(180deg) contrast(0.95)${sepia}`;
+  style.textContent = isPdfDocument()
+    ? `html { background-color: #141517 !important; color-scheme: dark !important; }
+       html::before {
+         content: "";
+         position: fixed;
+         top: ${toolbarOffset};
+         left: 0;
+         right: 0;
+         bottom: 0;
+         pointer-events: none;
+         z-index: 2147483646;
+         background: ${diffBg};
+         mix-blend-mode: difference;
+       }`
+    : `embed[type="application/pdf"], embed[type="application/x-google-chrome-pdf"], object[type="application/pdf"] { filter: ${filterRule} !important; }`;
+}
+
 function removeDarkMode() {
   if (observer) { observer.disconnect(); observer = null; }
   pendingNodes.clear();
@@ -461,6 +521,7 @@ function removeDarkMode() {
   const zapStyle = document.getElementById('sovereign-zaps');
   if (baseStyle) baseStyle.remove();
   if (zapStyle) zapStyle.remove();
+  removePdfDarkMode();
   
   document.querySelectorAll('[data-ldm-done]').forEach((el) => {
     const origStyle = el.getAttribute('data-sov-orig-style');
@@ -518,6 +579,7 @@ if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
         if (chrome.runtime.lastError) return;
         isUnlocked = hasUnlockState(st);
         if (isUnlocked && isEnabled) applyDarkMode();
+        syncPdfDarkMode(isUnlocked, siteOverride);
       });
     }
   });
@@ -531,13 +593,16 @@ if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     isNativeDarkDetected = detectNativeDark();
     siteOverride = res ? res[hostname] : undefined;
     
-    if (isNativeDarkDetected && currentSettings.autoSkipNativeDark) {
+    if (isPdfDocument() && isUnlocked && currentSettings.darkPdf && siteOverride !== false) {
+      isEnabled = true;
+    } else if (isNativeDarkDetected && currentSettings.autoSkipNativeDark) {
       isEnabled = false;
     } else {
       isEnabled = siteOverride === true;
     }
     
     if (isEnabled) applyDarkMode();
+    syncPdfDarkMode(isUnlocked, siteOverride);
   });
 
   function applySettingsLive(newSettings) {
@@ -558,6 +623,8 @@ if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
         applyDarkMode();
       }
     }
+
+    syncPdfDarkMode(isUnlocked, siteOverride);
 
     if (isEnabled) {
       updateCSSVariables();
@@ -591,6 +658,7 @@ if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
       siteOverride = isEnabled;
       chrome.storage.local.set({ [hostname]: isEnabled });
       isEnabled ? applyDarkMode() : removeDarkMode();
+      syncPdfDarkMode(isUnlocked, siteOverride);
       sendResponse({ enabled: isEnabled, nativeDark: isNativeDarkDetected, settings: currentSettings });
     
     } else if (msg.action === 'updateSettings') {

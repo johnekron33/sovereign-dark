@@ -5,13 +5,17 @@
   <style>
     * { box-sizing: border-box; }
     body {
-      width: 275px;
+      width: 292px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       padding: 14px;
       margin: 0;
       background: #141517;
       color: #e8eaed;
       font-size: 12px;
+      line-height: 1.35;
+    }
+    button, input {
+      font-family: inherit;
     }
     .header {
       display: flex;
@@ -19,116 +23,104 @@
       align-items: center;
       margin-bottom: 12px;
       padding-bottom: 10px;
-      border-bottom: 1px solid #2e323b;
+      border-bottom: 1px solid #262930;
     }
     .title {
       font-size: 13px;
       font-weight: 700;
-      letter-spacing: 0.3px;
+      letter-spacing: 0.2px;
     }
     .badge {
       font-size: 10px;
-      background: #2e323b;
+      background: #262930;
       color: #8ab4f8;
-      padding: 2px 6px;
+      padding: 2px 7px;
       border-radius: 4px;
-      font-weight: 600;
+      font-weight: 700;
+      letter-spacing: 0.4px;
     }
     .toggle-btn {
       width: 100%;
-      padding: 9px;
+      padding: 9px 10px;
       font-weight: 600;
       font-size: 12px;
-      border: 1px solid #3c4043;
+      border: 1px solid transparent;
       border-radius: 6px;
       cursor: pointer;
       background: #8ab4f8;
       color: #141517;
       margin-bottom: 10px;
-      transition: all 0.15s ease;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
     .toggle-btn.off {
-      background: #1e2024;
+      background: #1c1e22;
       color: #e8eaed;
+      border-color: #32363f;
     }
-    .zapper-row {
-      display: flex;
-      gap: 6px;
-      margin-bottom: 14px;
+    .card {
+      background: #1a1c20;
+      border: 1px solid #262930;
+      border-radius: 8px;
+      padding: 10px;
+      margin-top: 10px;
     }
-    .zapper-btn {
-      flex: 1;
-      padding: 8px;
-      font-weight: 600;
-      font-size: 11px;
-      border: 1px dashed #8ab4f8;
-      border-radius: 6px;
-      cursor: pointer;
-      background: transparent;
-      color: #8ab4f8;
-      transition: all 0.15s ease;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 5px;
-    }
-    .zapper-btn:hover { background: rgba(138, 180, 248, 0.1); }
-    .reset-zaps-btn {
-      padding: 8px 10px;
-      font-weight: 600;
-      font-size: 11px;
-      border: 1px solid #3c4043;
-      border-radius: 6px;
-      cursor: pointer;
-      background: #1e2024;
-      color: #f28b82;
-      transition: all 0.15s ease;
-    }
-    .reset-zaps-btn:hover {
-      background: rgba(242, 139, 130, 0.12);
-      border-color: #f28b82;
-    }
-    .section-label {
-      font-size: 11px;
-      color: #9aa0a6;
+    .card-title {
+      font-size: 10px;
+      color: #8e94a0;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
-      margin-bottom: 6px;
-      font-weight: 600;
+      letter-spacing: 0.6px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .sub-label {
+      font-size: 11px;
+      color: #bdc1c6;
+      font-weight: 500;
+      margin-bottom: 5px;
     }
     .theme-grid {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
       gap: 5px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .color-grid {
       display: grid;
       grid-template-columns: repeat(6, 1fr);
       gap: 4px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
+    .color-grid:last-child { margin-bottom: 0; }
     .theme-swatch {
-      border: 2px solid #2e323b;
-      border-radius: 6px;
-      padding: 6px 2px;
+      border: 1.5px solid #2e323b;
+      border-radius: 5px;
+      padding: 5px 2px;
       text-align: center;
       cursor: pointer;
       font-size: 10px;
       font-weight: 600;
-      transition: border-color 0.15s;
+      transition: border-color 0.15s ease;
       user-select: none;
     }
     .theme-swatch.active { border-color: #8ab4f8; }
-    .control-row { margin-bottom: 10px; }
+    .control-row { margin-bottom: 8px; }
+    .control-row:last-child { margin-bottom: 0; }
     .control-header {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       margin-bottom: 4px;
-      color: #bdc1c6;
+      font-size: 12px;
+      color: #d2d6dc;
+    }
+    .control-val {
+      font-size: 11px;
+      color: #9aa0a6;
+      font-variant-numeric: tabular-nums;
     }
     input[type="range"] {
       width: 100%;
+      margin: 0;
       accent-color: #8ab4f8;
       cursor: pointer;
     }
@@ -136,32 +128,101 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 6px 0;
-      border-top: 1px solid #22252a;
-      color: #bdc1c6;
+      padding: 7px 0 0;
+      margin-top: 7px;
+      border-top: 1px solid #262930;
+      font-size: 12px;
+      color: #d2d6dc;
+      cursor: pointer;
+      user-select: none;
+    }
+    .checkbox-row.first {
+      border-top: none;
+      margin-top: 0;
+      padding-top: 2px;
     }
     input[type="checkbox"] {
       accent-color: #8ab4f8;
       cursor: pointer;
+      margin: 0;
+    }
+    .btn-row {
+      display: flex;
+      gap: 6px;
+    }
+    .btn-row + .btn-row { margin-top: 6px; }
+    .zapper-btn {
+      flex: 1;
+      padding: 7px 8px;
+      font-weight: 600;
+      font-size: 11px;
+      border: 1px dashed #8ab4f8;
+      border-radius: 6px;
+      cursor: pointer;
+      background: transparent;
+      color: #8ab4f8;
+      transition: background 0.15s ease;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 5px;
+    }
+    .zapper-btn:hover { background: rgba(138, 180, 248, 0.1); }
+    .secondary-btn {
+      flex: 1;
+      padding: 7px 8px;
+      font-weight: 600;
+      font-size: 11px;
+      border: 1px solid #32363f;
+      border-radius: 6px;
+      cursor: pointer;
+      background: #22252b;
+      color: #d2d6dc;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .secondary-btn:hover {
+      background: #2a2e36;
+      border-color: #4a505c;
+    }
+    .reset-zaps-btn {
+      padding: 7px 10px;
+      font-weight: 600;
+      font-size: 11px;
+      border: 1px solid #3c3032;
+      border-radius: 6px;
+      cursor: pointer;
+      background: #221d1e;
+      color: #f28b82;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .reset-zaps-btn:hover {
+      background: rgba(242, 139, 130, 0.14);
+      border-color: #f28b82;
+    }
+    .backup-status {
+      display: none;
+      font-size: 11px;
+      color: #c58af9;
+      margin-top: 6px;
     }
     .premium-features { display: none; }
     .premium-features.unlocked { display: block; }
     .node-upgrade-panel {
-      background: #1e2024;
+      background: #1a1c20;
       border: 1px solid #c58af9;
-      border-radius: 6px;
+      border-radius: 8px;
       padding: 10px;
-      margin-bottom: 14px;
+      margin-bottom: 10px;
       text-align: center;
     }
     .node-upgrade-panel.hidden { display: none; }
     .upgrade-btn {
       width: 100%;
-      padding: 9px;
+      padding: 8px 10px;
       background: linear-gradient(135deg, #c58af9 0%, #8ab4f8 100%);
       color: #141517;
       border: none;
-      border-radius: 5px;
+      border-radius: 6px;
       font-weight: 700;
       font-size: 11px;
       cursor: pointer;
@@ -169,6 +230,10 @@
       transition: opacity 0.15s ease;
     }
     .upgrade-btn:hover { opacity: 0.92; }
+    .upgrade-sub {
+      font-size: 10px;
+      color: #9aa0a6;
+    }
   </style>
 </head>
 <body>
@@ -182,73 +247,101 @@
   <!-- NODE UPGRADE PANEL (LAUNCHES POPOUT DASHBOARD) -->
   <div class="node-upgrade-panel" id="nodePanel">
     <button id="getInvoiceBtn" class="upgrade-btn">⚡ Upgrade to Sovereign Dark {NODE}</button>
-    <div style="font-size: 10px; color: #9aa0a6;">Unlocks OLED, Vader Red/Matrix Text & Links, Warmth & Zapper</div>
+    <div class="upgrade-sub">OLED &amp; Custom Colors, Element Zapper, Dark PDFs &amp; JSON Backup</div>
   </div>
 
-  <div class="control-row">
-    <div class="control-header">
-      <span>Image Dimming</span>
-      <span id="imgDimVal">15%</span>
-    </div>
-    <input type="range" id="imgDim" min="0" max="50" step="5" value="15">
-  </div>
-
-  <label class="checkbox-row">
-    <span>Skip Native Dark Sites</span>
-    <input type="checkbox" id="autoSkipNativeDark" checked>
-  </label>
-
-  <!-- PREMIUM FEATURES CONTAINER -->
-  <div class="premium-features" id="premiumFeatures">
-    <div class="zapper-row" id="zapperRow">
-      <button id="zapperBtn" class="zapper-btn">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-        Zap Element
-      </button>
-      <button id="resetZapsBtn" class="reset-zaps-btn" title="Clear all zapped elements on this site">Reset</button>
-    </div>
-
-    <div class="section-label">Theme Palette</div>
-    <div class="theme-grid" id="themeGrid">
-      <div class="theme-swatch active" data-theme="carbon" style="background:#141517; color:#e8eaed;">Carbon</div>
-      <div class="theme-swatch" data-theme="oled" style="background:#000000; color:#ffffff;">OLED</div>
-      <div class="theme-swatch" data-theme="sepia" style="background:#24201c; color:#e6dec8;">Sepia</div>
-      <div class="theme-swatch" data-theme="nord" style="background:#2e3440; color:#eceff4;">Nord</div>
-      <div class="theme-swatch" data-theme="gruvbox" style="background:#282828; color:#ebdbb2;">Gruv</div>
-    </div>
-
-    <div class="section-label">Text Color</div>
-    <div class="color-grid" id="textGrid">
-      <div class="text-swatch theme-swatch active" data-color="default" style="background:#2e323b; color:#e8eaed;">Def</div>
-      <div class="text-swatch theme-swatch" data-color="vader" style="background:#000000; color:#ff1e1e;">Vader</div>
-      <div class="text-swatch theme-swatch" data-color="matrix" style="background:#000000; color:#00ff41;">Mtrx</div>
-      <div class="text-swatch theme-swatch" data-color="purple" style="background:#000000; color:#c58af9;">Purp</div>
-      <div class="text-swatch theme-swatch" data-color="blue" style="background:#000000; color:#8ab4f8;">Blue</div>
-      <div class="text-swatch theme-swatch" data-color="white" style="background:#000000; color:#ffffff;">Wht</div>
-    </div>
-
-    <div class="section-label">Hyperlink Color</div>
-    <div class="color-grid" id="linkGrid">
-      <div class="link-swatch theme-swatch active" data-link="default" style="background:#000000; color:#c58af9;">Purp</div>
-      <div class="link-swatch theme-swatch" data-link="vader" style="background:#000000; color:#ff1e1e;">Vader</div>
-      <div class="link-swatch theme-swatch" data-link="matrix" style="background:#000000; color:#00ff41;">Mtrx</div>
-      <div class="link-swatch theme-swatch" data-link="blue" style="background:#000000; color:#8ab4f8;">Blue</div>
-      <div class="link-swatch theme-swatch" data-link="white" style="background:#000000; color:#ffffff;">Wht</div>
-      <div class="link-swatch theme-swatch" data-link="theme" style="background:#2e323b; color:#e8eaed;">Text</div>
-    </div>
-
+  <!-- FREE CONTROLS -->
+  <div class="card" style="margin-top: 0;">
     <div class="control-row">
       <div class="control-header">
-        <span>Warmth (Blue-Light Filter)</span>
-        <span id="warmthVal">0%</span>
+        <span>Image Dimming</span>
+        <span class="control-val" id="imgDimVal">15%</span>
       </div>
-      <input type="range" id="warmth" min="0" max="100" step="10" value="0">
+      <input type="range" id="imgDim" min="0" max="50" step="5" value="15">
     </div>
 
     <label class="checkbox-row">
-      <span>Crisp Font Anti-Aliasing</span>
-      <input type="checkbox" id="fontBoost">
+      <span>Skip Native Dark Sites</span>
+      <input type="checkbox" id="autoSkipNativeDark" checked>
     </label>
+  </div>
+
+  <!-- PREMIUM {NODE} CONTROLS -->
+  <div class="premium-features" id="premiumFeatures">
+    <div class="card">
+      <div class="card-title">Appearance</div>
+
+      <div class="sub-label">Theme Palette</div>
+      <div class="theme-grid" id="themeGrid">
+        <div class="theme-swatch active" data-theme="carbon" style="background:#141517; color:#e8eaed;">Carbon</div>
+        <div class="theme-swatch" data-theme="oled" style="background:#000000; color:#ffffff;">OLED</div>
+        <div class="theme-swatch" data-theme="sepia" style="background:#24201c; color:#e6dec8;">Sepia</div>
+        <div class="theme-swatch" data-theme="nord" style="background:#2e3440; color:#eceff4;">Nord</div>
+        <div class="theme-swatch" data-theme="gruvbox" style="background:#282828; color:#ebdbb2;">Gruv</div>
+      </div>
+
+      <div class="sub-label">Text Color</div>
+      <div class="color-grid" id="textGrid">
+        <div class="text-swatch theme-swatch active" data-color="default" style="background:#2e323b; color:#e8eaed;">Def</div>
+        <div class="text-swatch theme-swatch" data-color="vader" style="background:#000000; color:#ff1e1e;">Vader</div>
+        <div class="text-swatch theme-swatch" data-color="matrix" style="background:#000000; color:#00ff41;">Mtrx</div>
+        <div class="text-swatch theme-swatch" data-color="purple" style="background:#000000; color:#c58af9;">Purp</div>
+        <div class="text-swatch theme-swatch" data-color="blue" style="background:#000000; color:#8ab4f8;">Blue</div>
+        <div class="text-swatch theme-swatch" data-color="white" style="background:#000000; color:#ffffff;">Wht</div>
+      </div>
+
+      <div class="sub-label">Hyperlink Color</div>
+      <div class="color-grid" id="linkGrid">
+        <div class="link-swatch theme-swatch active" data-link="default" style="background:#000000; color:#c58af9;">Purp</div>
+        <div class="link-swatch theme-swatch" data-link="vader" style="background:#000000; color:#ff1e1e;">Vader</div>
+        <div class="link-swatch theme-swatch" data-link="matrix" style="background:#000000; color:#00ff41;">Mtrx</div>
+        <div class="link-swatch theme-swatch" data-link="blue" style="background:#000000; color:#8ab4f8;">Blue</div>
+        <div class="link-swatch theme-swatch" data-link="white" style="background:#000000; color:#ffffff;">Wht</div>
+        <div class="link-swatch theme-swatch" data-link="theme" style="background:#2e323b; color:#e8eaed;">Text</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Reading &amp; Display</div>
+
+      <div class="control-row">
+        <div class="control-header">
+          <span>Warmth (Blue-Light)</span>
+          <span class="control-val" id="warmthVal">0%</span>
+        </div>
+        <input type="range" id="warmth" min="0" max="100" step="10" value="0">
+      </div>
+
+      <label class="checkbox-row">
+        <span>Crisp Font Anti-Aliasing</span>
+        <input type="checkbox" id="fontBoost">
+      </label>
+
+      <label class="checkbox-row">
+        <span>Darken PDFs</span>
+        <input type="checkbox" id="darkPdf" checked>
+      </label>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Tools &amp; Backup</div>
+
+      <div class="btn-row" id="zapperRow">
+        <button id="zapperBtn" class="zapper-btn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+          Zap Element
+        </button>
+        <button id="resetZapsBtn" class="reset-zaps-btn" title="Clear all zapped elements on this site">Reset</button>
+      </div>
+
+      <div class="btn-row" id="backupRow">
+        <button id="exportRulesBtn" class="secondary-btn" title="Export settings, opted-in domains, and zaps as JSON">Export JSON</button>
+        <button id="importRulesBtn" class="secondary-btn" title="Import rules from a Sovereign Dark JSON backup">Import JSON</button>
+        <input type="file" id="importRulesInput" accept=".json,application/json" style="display:none;">
+      </div>
+
+      <div id="backupStatus" class="backup-status"></div>
+    </div>
   </div>
 
   <script src="popup.js"></script>
