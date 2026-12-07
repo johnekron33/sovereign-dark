@@ -64,7 +64,7 @@ const PROTECTED_MEDIA_SELECTOR = [
 ].join(', ');
 
 let observer = null;
-let isEnabled = true;
+let isEnabled = false;
 let isNativeDarkDetected = false;
 let currentSettings = { ...DEFAULT_SETTINGS };
 let pendingNodes = new Set();
@@ -534,7 +534,7 @@ if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
     if (isNativeDarkDetected && currentSettings.autoSkipNativeDark) {
       isEnabled = false;
     } else {
-      isEnabled = siteOverride !== undefined ? siteOverride : true;
+      isEnabled = siteOverride === true;
     }
     
     if (isEnabled) applyDarkMode();
@@ -552,7 +552,7 @@ if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
         removeDarkMode();
       }
     } else {
-      const shouldBeEnabled = siteOverride !== undefined ? siteOverride : true;
+      const shouldBeEnabled = siteOverride === true;
       if (shouldBeEnabled && !isEnabled) {
         isEnabled = true;
         applyDarkMode();
