@@ -39,3 +39,14 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
     });
   });
 });
+
+chrome.commands.onCommand.addListener(async (command, tab) => {
+  if (command !== "toggle-domain") return;
+
+  const activeTab = tab || (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+  if (!activeTab?.id || !activeTab.url || !/^(https?|file):\/\//i.test(activeTab.url)) return;
+
+  chrome.tabs.sendMessage(activeTab.id, { action: "toggleSite" }, () => {
+    void chrome.runtime.lastError;
+  });
+});
