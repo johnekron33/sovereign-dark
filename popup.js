@@ -398,3 +398,20 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 });
+
+// Hide PDF darkening UI on Firefox (Bug 1454760 blocks standalone PDF injection)
+if (navigator.userAgent.includes('Firefox')) {
+  const hideFirefoxPdfUi = () => {
+    const darkPdfRow = document.getElementById('darkPdf')?.closest('.checkbox-row');
+    if (darkPdfRow) darkPdfRow.style.display = 'none';
+    const upgradeSub = document.querySelector('.upgrade-sub');
+    if (upgradeSub) {
+      upgradeSub.textContent = 'OLED & Custom Colors, Element Zapper & JSON Backup';
+    }
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', hideFirefoxPdfUi);
+  } else {
+    hideFirefoxPdfUi();
+  }
+}

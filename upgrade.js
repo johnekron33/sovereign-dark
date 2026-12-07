@@ -312,3 +312,24 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 });
+
+// Omit standalone PDF darkening copy on Firefox (Bug 1454760)
+if (navigator.userAgent.includes('Firefox')) {
+  const updateFirefoxUpgradeCopy = () => {
+    document.querySelectorAll('.benefit-title').forEach((el) => {
+      if (el.textContent.includes('Dark PDFs')) {
+        el.textContent = '⚡ Element Zapper & Offline JSON Backup';
+      }
+    });
+    document.querySelectorAll('.benefit-desc').forEach((el) => {
+      if (el.textContent.includes('auto-darken PDFs')) {
+        el.textContent = 'Permanently zap page elements per site, enable crisp font sharpening, and export/import your rules locally as JSON.';
+      }
+    });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', updateFirefoxUpgradeCopy);
+  } else {
+    updateFirefoxUpgradeCopy();
+  }
+}
