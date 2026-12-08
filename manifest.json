@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sovereign Dark",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "permissions": [
     "storage",
     "contextMenus",
@@ -22,9 +22,9 @@
     }
   },
   "icons": {
-    "16": "logo-disabled.png",
-    "48": "logo-disabled.png",
-    "128": "logo-disabled.png"
+    "16": "logo-active.png",
+    "48": "logo-active.png",
+    "128": "logo-active.png"
   },
   "content_scripts": [
     {
