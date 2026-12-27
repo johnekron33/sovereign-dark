@@ -162,13 +162,29 @@ function applyZappedStyles() {
   `;
   
   const BARE_TAG_BLACKLIST = new Set(['img', 'body', 'html', 'table', 'tbody', 'tr', 'td', 'div', 'span', 'center', 'a', 'p']);
-  zappedSelectors = zappedSelectors.filter(sel => !BARE_TAG_BLACKLIST.has(sel.trim().toLowerCase()));
 
-  if (zappedSelectors.length === 0) {
+  function isSafeSelector(sel) {
+    if (typeof sel !== 'string') return false;
+    const trimmed = sel.trim();
+    if (!trimmed || trimmed.length > 300) return false;
+    // Block CSS rule breakouts, comments, at-rules, and external URLs
+    if (/[{};@\r\n]|\/\*|\*\/|url\s*\(/i.test(trimmed)) return false;
+    if (BARE_TAG_BLACKLIST.has(trimmed.toLowerCase())) return false;
+    try {
+      document.querySelector(trimmed);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+zappedSelectors = Array.isArray(zappedSelectors)
+    ? zappedSelectors.filter(isSafeSelector).slice(0, 100)
+    : [];
+ if (zappedSelectors.length === 0) {
     zapStyle.textContent = hoverRule;
     return;
   }
-  
+
   const rules = zappedSelectors.map(sel => `
     ${sel}:not(img):not(svg):not(video):not(canvas) {
       background-color: var(--ldm-surface) !important;
@@ -177,15 +193,13 @@ function applyZappedStyles() {
       background-image: none !important;
     }
   `).join('\n');
-  
-  zapStyle.textContent = hoverRule + '\n' + rules;
-}
-
+   zapStyle.textContent = hoverRule + '\n' + rules;
+} 
 function handleZapperMove(e) {
   if (!isZapperActive) return;
   e.preventDefault();
   e.stopPropagation();
-  
+
   if (hoveredElement && hoveredElement !== e.target) {
     hoveredElement.classList.remove('sovereign-zapper-target');
   }

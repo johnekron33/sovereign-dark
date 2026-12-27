@@ -1,57 +1,21 @@
 // upgrade.js
 
-const TARGET_USD = 8.00;
 let pollInterval = null;
 let currentMode = "lightning"; // "lightning" | "onchain"
 let activeInvoiceData = null;
 
-function getRegionalCurrency() {
-    const lang = navigator.language || 'en-US';
-    if (lang.includes('GB')) return 'GBP';
-    if (lang.includes('AU')) return 'AUD';
-    if (lang.includes('CA')) return 'CAD';
-    if (lang.includes('JP')) return 'JPY';
-    if (lang.includes('KR')) return 'KRW';
-    if (lang.match(/^(de|fr|es|it|nl|fi|pt)/)) return 'EUR';
-    return 'USD';
-}
-
-async function updateRegionalPrice(overrideSats = null) {
+function updatePriceDisplay(overrideSats = null) {
     const priceEl = document.getElementById("regionalPriceDisplay");
     if (!priceEl) return;
-    const currency = getRegionalCurrency();
-    try {
-        const res = await fetch("https://blockchain.info/ticker");
-        const rates = await res.json();
-        const usdRate = rates?.USD?.last;
-        if (!usdRate) throw new Error("Missing USD rate");
 
-        const sats = overrideSats || Math.round((TARGET_USD / usdRate) * 100000000);
-        const satsFormatted = sats.toLocaleString();
-        const btcFormatted = (sats / 100000000).toFixed(8);
-        const amountLabel = currentMode === "onchain"
-            ? `${btcFormatted} BTC (${satsFormatted} Sats)`
-            : `${satsFormatted} Sats`;
-
-        if (currency === 'USD' || !rates[currency]) {
-            priceEl.textContent = `${amountLabel} (~$8.00 USD)`;
-        } else {
-            const fxRatio = rates[currency].last / usdRate;
-            const localFiat = TARGET_USD * fxRatio;
-            const fiatFormatted = (currency === 'JPY' || currency === 'KRW')
-                ? Math.round(localFiat).toLocaleString()
-                : localFiat.toFixed(2);
-            priceEl.textContent = `${amountLabel} (~${rates[currency].symbol}${fiatFormatted} ${currency} / $8.00 USD)`;
-        }
-    } catch (e) {
-        if (overrideSats) {
-            const btcFormatted = (overrideSats / 100000000).toFixed(8);
-            priceEl.textContent = currentMode === "onchain"
-                ? `${btcFormatted} BTC (~$8.00 USD)`
-                : `${overrideSats.toLocaleString()} Sats (~$8.00 USD)`;
-        } else {
-            priceEl.textContent = `~$8.00 USD in BTC`;
-        }
+    if (overrideSats) {
+        const satsFormatted = Number(overrideSats).toLocaleString();
+        const btcFormatted = (Number(overrideSats) / 100000000).toFixed(8);
+        priceEl.textContent = currentMode === "onchain"
+            ? `${btcFormatted} BTC (${satsFormatted} Sats) (~$8.00 USD)`
+            : `${satsFormatted} Sats (~$8.00 USD)`;
+    } else {
+        priceEl.textContent = `~$8.00 USD in BTC`;
     }
 }
 
@@ -88,11 +52,11 @@ function renderPaymentMode() {
     }
 
     if (!activeInvoiceData) {
-        updateRegionalPrice();
+        updatePriceDisplay();
         return;
     }
 
-    updateRegionalPrice(activeInvoiceData.sats || null);
+    updatePriceDisplay(activeInvoiceData.sats || null);
 
     const qrText = currentMode === "lightning"
         ? activeInvoiceData.lightning_request
@@ -164,7 +128,24 @@ function startPolling(invoiceId, receiveRequestId) {
     if (!invoiceId && !receiveRequestId) return;
     if (pollInterval) clearInterval(pollInterval);
 
+    const MAX_POLL_TICKS = 300; // 15 minutes at 3s intervals
+    let ticks = 0;
+
     pollInterval = setInterval(async () => {
+        ticks++;
+        if (ticks > MAX_POLL_TICKS) {
+            clearInterval(pollInterval);
+            pollInterval = null;
+            const statusEl = document.getElementById("paymentStatus");
+            const refreshBtn = document.getElementById("refreshInvoiceBtn");
+            if (statusEl) {
+                statusEl.textContent = "Invoice expired — generate a fresh invoice to continue.";
+                statusEl.style.color = "#f59e0b";
+            }
+            if (refreshBtn) refreshBtn.style.display = "block";
+            return;
+        }
+
         try {
             const params = new URLSearchParams();
             if (invoiceId) params.set("invoice_id", invoiceId);
@@ -176,6 +157,7 @@ function startPolling(invoiceId, receiveRequestId) {
 
             if (pollData.paid || pollData.status === "PAID") {
                 clearInterval(pollInterval);
+                pollInterval = null;
                 const keyToSave = pollData.license_key || "NODE_VERIFIED";
                 activateLicense(keyToSave);
             }
@@ -203,7 +185,7 @@ document.addEventListener("DOMContentLoaded", () => {
         window.resizeTo(860, 635);
     } catch (e) {}
 
-    updateRegionalPrice();
+    updatePriceDisplay();
     generateInvoice();
 
     const modeLightningBtn = document.getElementById("modeLightningBtn");
@@ -265,7 +247,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
                 if (!data.checkout_url) throw new Error("Missing checkout_url");
-                window.open(data.checkout_url, "_blank", "noopener,noreferrer");
+                const parsedUrl = new URL(data.checkout_url);
+                if (parsedUrl.protocol !== "https:" || parsedUrl.hostname !== "checkout.stripe.com") {
+                    throw new Error("Untrusted checkout URL");
+                }
+                window.open(parsedUrl.toString(), "_blank", "noopener,noreferrer");
             } catch (err) {
                 if (statusEl) {
                     statusEl.textContent = "Could not start Stripe checkout.";

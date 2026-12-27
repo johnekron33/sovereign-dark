@@ -19,11 +19,11 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   const pageUrl = (tab && tab.url) ? tab.url : (info.pageUrl || "Unknown URL");
   const windowId = tab ? tab.windowId : chrome.windows.WINDOW_ID_CURRENT;
 
-  // Capture a visual snapshot of the currently visible tab
+  // Capture a visual snapshot of the currently visible tab (RAM-only via session storage)
   chrome.tabs.captureVisibleTab(windowId, { format: "jpeg", quality: 75 }, (dataUrl) => {
     const screenshot = chrome.runtime.lastError ? null : dataUrl;
 
-    chrome.storage.local.set({
+    chrome.storage.session.set({
       pendingReport: {
         url: pageUrl,
         screenshot: screenshot,
@@ -46,7 +46,7 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
   const activeTab = tab || (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
   if (!activeTab?.id || !activeTab.url || !/^(https?|file):\/\//i.test(activeTab.url)) return;
 
-  chrome.tabs.sendMessage(activeTab.id, { action: "toggleSite" }, () => {
+  chrome.tabs.sendMessage(activeTab.id, { action: "toggleSite" }, { frameId: 0 }, () => {
     void chrome.runtime.lastError;
   });
 });

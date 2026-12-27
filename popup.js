@@ -13,14 +13,14 @@ const DEFAULT_SETTINGS = {
 
 let currentSettings = { ...DEFAULT_SETTINGS };
 
-// 1. Send Message to content.js Using Only tab.id
+// 1. Send Message to content.js (Top-Level Frame Only)
 function sendMessageToActiveTab(message, callback) {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
         if (!tabs || !tabs[0] || tabs[0].id === undefined) {
             if (callback) callback(null);
             return;
         }
-        chrome.tabs.sendMessage(tabs[0].id, message, (response) => {
+        chrome.tabs.sendMessage(tabs[0].id, message, { frameId: 0 }, (response) => {
             if (chrome.runtime.lastError) {
                 if (callback) callback(null);
                 return;
@@ -30,7 +30,7 @@ function sendMessageToActiveTab(message, callback) {
     });
 }
 
-// 2. Unlock Premium Node UI & Restore Purple {NODE} Header
+// 2. Unlock Premium Node UI & Restore Purple {NODE} Header (No innerHTML)
 function unlockNodeUI() {
     const nodePanel = document.getElementById("nodePanel");
     const premiumFeatures = document.getElementById("premiumFeatures");
@@ -39,7 +39,11 @@ function unlockNodeUI() {
     if (nodePanel) nodePanel.classList.add("hidden");
     if (premiumFeatures) premiumFeatures.classList.add("unlocked");
     if (appTitle) {
-        appTitle.innerHTML = 'Sovereign Dark <span style="color: #c58af9;">{NODE}</span>';
+        appTitle.textContent = "Sovereign Dark ";
+        const badge = document.createElement("span");
+        badge.style.color = "#c58af9";
+        badge.textContent = "{NODE}";
+        appTitle.appendChild(badge);
     }
 }
 
@@ -74,7 +78,12 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     chrome.storage.onChanged.addListener((changes, area) => {
-        if (area === 'local' && (changes.sovereign_license || changes.isNodeUnlocked)) {
+        if (
+            area === 'local' &&
+            (changes.sovereign_license?.newValue ||
+             changes.sovereign_node_license?.newValue ||
+             changes.isNodeUnlocked?.newValue)
+        ) {
             unlockNodeUI();
         }
     });
@@ -302,6 +311,11 @@ document.addEventListener("DOMContentLoaded", () => {
         "pendingReport"
     ]);
 
+    const VALID_THEMES = new Set(['carbon', 'oled', 'sepia', 'nord', 'gruvbox']);
+    const VALID_COLORS = new Set(['default', 'vader', 'matrix', 'purple', 'blue', 'white']);
+    const VALID_LINKS = new Set(['default', 'vader', 'matrix', 'blue', 'white', 'theme']);
+    const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
     function setBackupStatus(msg, isError = false) {
         if (!backupStatus) return;
         backupStatus.style.display = msg ? "block" : "none";
@@ -353,28 +367,65 @@ document.addEventListener("DOMContentLoaded", () => {
             const file = e.target.files && e.target.files[0];
             if (!file) return;
             try {
+                if (file.size > 512 * 1024) {
+                    setBackupStatus("Backup file too large (max 512 KB).", true);
+                    return;
+                }
                 const parsed = JSON.parse(await file.text());
-                if (!parsed || typeof parsed !== "object") throw new Error("Invalid JSON");
+                if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+                    throw new Error("Invalid JSON");
+                }
+
                 const toStore = {};
                 let domainCount = 0;
                 let zapCount = 0;
 
-                if (parsed.settings && typeof parsed.settings === "object") {
-                    toStore.ldmSettings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+                if (parsed.settings && typeof parsed.settings === "object" && !Array.isArray(parsed.settings)) {
+                    const s = parsed.settings;
+                    toStore.ldmSettings = {
+                        theme: VALID_THEMES.has(s.theme) ? s.theme : DEFAULT_SETTINGS.theme,
+                        textColor: VALID_COLORS.has(s.textColor) ? s.textColor : DEFAULT_SETTINGS.textColor,
+                        linkColor: VALID_LINKS.has(s.linkColor) ? s.linkColor : DEFAULT_SETTINGS.linkColor,
+                        imgDim: Math.min(50, Math.max(0, Number(s.imgDim) || 0)),
+                        warmth: Math.min(100, Math.max(0, Number(s.warmth) || 0)),
+                        fontBoost: Boolean(s.fontBoost),
+                        autoSkipNativeDark: s.autoSkipNativeDark !== false,
+                        darkPdf: s.darkPdf !== false
+                    };
                 }
-                if (parsed.domains && typeof parsed.domains === "object") {
+
+                if (parsed.domains && typeof parsed.domains === "object" && !Array.isArray(parsed.domains)) {
                     for (const [host, val] of Object.entries(parsed.domains)) {
-                        if (!RESERVED_KEYS.has(host) && !host.startsWith("sovereign_zaps_") && typeof val === "boolean") {
+                        if (domainCount >= 2000) break;
+                        if (
+                            !RESERVED_KEYS.has(host) &&
+                            !FORBIDDEN_KEYS.has(host) &&
+                            !host.startsWith("sovereign_zaps_") &&
+                            host.length <= 253 &&
+                            typeof val === "boolean"
+                        ) {
                             toStore[host] = val;
                             domainCount++;
                         }
                     }
                 }
-                if (parsed.zaps && typeof parsed.zaps === "object") {
+
+                if (parsed.zaps && typeof parsed.zaps === "object" && !Array.isArray(parsed.zaps)) {
                     for (const [k, val] of Object.entries(parsed.zaps)) {
-                        if (k.startsWith("sovereign_zaps_") && Array.isArray(val) && val.every(s => typeof s === "string")) {
-                            toStore[k] = val;
-                            zapCount++;
+                        if (zapCount >= 500) break;
+                        if (
+                            k.startsWith("sovereign_zaps_") &&
+                            k.length <= 270 &&
+                            !FORBIDDEN_KEYS.has(k) &&
+                            Array.isArray(val)
+                        ) {
+                            const clean = val
+                                .filter(s => typeof s === "string" && s.trim().length > 0 && s.length <= 300 && !/[{};@\r\n]|\/\*|\*\/|url\s*\(/i.test(s))
+                                .slice(0, 100);
+                            if (clean.length > 0) {
+                                toStore[k] = clean;
+                                zapCount++;
+                            }
                         }
                     }
                 }
