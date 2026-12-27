@@ -2,7 +2,7 @@
 
 A lightweight, default-off, privacy-first dark mode engine for **Chromium** (Brave, Chrome, Vivaldi, Edge) and **Firefox**. Sites stay untouched until you opt in per domain via the popup or **`Alt+Shift+D`**. Zero telemetry, zero accounts, zero subscriptions.
 
-**[Website](https://sovereigndark.xyz)** · **[Chrome Web Store](https://chromewebstore.google.com/detail/sovereign-dark/egeambgppffephbdbpeajgnnejmdlhdi)** · **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/sovereign-dark/)** · **[Privacy Policy](https://sovereigndark.xyz/privacy)**
+**[Website](https://sovereigndark.xyz)** · **[Chrome Web Store](https://chromewebstore.google.com/detail/sovereign-dark/egeambgppffephbdbpeajgnnejmdlhdi)** · **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/sovereign-dark/)** · **[Nostr](https://njump.me/sovereigndark@sovereigndark.xyz)** · **[Privacy Policy](https://sovereigndark.xyz/privacy)**
 
 ---
 
@@ -13,7 +13,7 @@ A lightweight, default-off, privacy-first dark mode engine for **Chromium** (Bra
 - **Firefox:** [Install from Firefox Add-ons (AMO)](https://addons.mozilla.org/firefox/addon/sovereign-dark/)
 
 ### Manual Install (From GitHub Releases)
-1. Download the latest browser build (`sovereign-dark-chrome-v1.6.4.zip` or `sovereign-dark-firefox-v1.6.4.zip`) from the [Releases](https://github.com/johnekron33/sovereign-dark/releases/latest) page.
+1. Download the latest browser build (`sovereign-dark-chrome-v1.6.5.zip` or `sovereign-dark-firefox-v1.6.5.zip`) from the [Releases](https://github.com/johnekron33/sovereign-dark/releases/latest) page.
 2. **Chromium:** Extract the zip, open `chrome://extensions/` (or `brave://extensions/`), enable **Developer mode**, click **Load unpacked**, and select the extracted folder.
 3. **Firefox:** Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and select the `.zip` or `manifest.json`.
 
@@ -40,3 +40,9 @@ A lightweight, default-off, privacy-first dark mode engine for **Chromium** (Bra
 ## Privacy & Auditability
 - **Zero Tracking:** All theme settings, per-site toggles, and zapped selectors are stored strictly in local browser storage (`storage.local`).
 - **Auditable Source:** Unminified vanilla JavaScript with zero external analytics dependencies. See the full [Privacy Policy](https://sovereigndark.xyz/privacy).
+
+---
+
+## Community & Zaps
+- **Nostr:** [sovereigndark@sovereigndark.xyz](https://njump.me/sovereigndark@sovereigndark.xyz)
+- **Lightning / Zaps:** `sovereigndark@sovereigndark.xyz`
